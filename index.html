@@ -1,0 +1,447 @@
+```html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>English Grammar Quiz</title>
+
+<style>
+
+body{
+    font-family: Arial;
+    background:#eef2f3;
+    text-align:center;
+    padding:20px;
+}
+
+.card{
+    background:white;
+    max-width:700px;
+    margin:auto;
+    padding:25px;
+    border-radius:12px;
+    box-shadow:0 5px 15px rgba(0,0,0,0.1);
+}
+
+button{
+    width:100%;
+    padding:12px;
+    margin:10px 0;
+    border:none;
+    border-radius:8px;
+    cursor:pointer;
+    font-size:16px;
+    background:#3498db;
+    color:white;
+}
+
+button:hover{
+    background:#2980b9;
+}
+
+.hidden{
+    display:none;
+}
+
+#timer{
+    color:red;
+    font-weight:bold;
+}
+
+#score{
+    color:#f39c12;
+    font-weight:bold;
+}
+
+#lives{
+    color:red;
+    font-size:20px;
+}
+
+.correct{
+    background:#2ecc71 !important;
+}
+
+.wrong{
+    background:#e74c3c !important;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div id="menu" class="card">
+
+<h1>English Grammar Quiz</h1>
+
+<p>Selecciona un nivel:</p>
+
+<button onclick="startQuiz(1)">
+Nivel 1 - Past Simple
+</button>
+
+<button onclick="startQuiz(2)">
+Nivel 2 - Comparatives & Superlatives
+</button>
+
+<button onclick="startQuiz(3)">
+Nivel 3 - Present Perfect
+</button>
+
+<h3>
+🏆 Récord:
+<span id="highscore">0</span>
+</h3>
+
+</div>
+
+<div id="quiz-container" class="card hidden">
+
+<h2 id="question"></h2>
+
+<div id="options"></div>
+
+<h3 id="timer">⏱️ 30s</h3>
+
+<h3 id="score">Puntos: 0</h3>
+
+<h3 id="lives">❤️❤️❤️</h3>
+
+</div>
+
+<div id="stats-container" class="card hidden">
+
+<h1>RESULTADO FINAL</h1>
+
+<div id="stats-summary"></div>
+
+<button onclick="restartGame()">
+Jugar otra vez
+</button>
+
+</div>
+
+<script>
+
+const questionsData = {
+
+1:[
+
+{q:"Yesterday I ______ soccer.",choices:["played","play","plays"],correctText:"played"},
+{q:"She ______ to school yesterday.",choices:["didn't go","don't go","wasn't go"],correctText:"didn't go"},
+{q:"_______ you call your friend?",choices:["Did","Do","Have"],correctText:"Did"},
+{q:"We ______ dinner at 8 PM.",choices:["ate","eat","eaten"],correctText:"ate"},
+{q:"They ______ the homework.",choices:["didn't finish","don't finish","weren't finish"],correctText:"didn't finish"},
+{q:"_______ she visit Paris?",choices:["Did","Does","Has"],correctText:"Did"},
+{q:"My father ______ a new car.",choices:["bought","buy","buys"],correctText:"bought"},
+{q:"I ______ TV last night.",choices:["didn't watch","don't watch","wasn't watch"],correctText:"didn't watch"},
+{q:"Where ______ they go?",choices:["did","do","have"],correctText:"did"},
+{q:"The baby ______ all night.",choices:["cried","cry","cries"],correctText:"cried"}
+
+],
+
+2:[
+
+{q:"This book is ______ than the movie.",choices:["better","best","good"],correctText:"better"},
+{q:"Mount Everest is the ______ mountain.",choices:["highest","higher","high"],correctText:"highest"},
+{q:"Math is ______ than English.",choices:["more difficult","most difficult","difficult"],correctText:"more difficult"},
+{q:"My car is the ______ one here.",choices:["fastest","faster","fast"],correctText:"fastest"},
+{q:"Today is ______ than yesterday.",choices:["hotter","hottest","hot"],correctText:"hotter"},
+{q:"This is the ______ exam of the year.",choices:["hardest","harder","hard"],correctText:"hardest"},
+{q:"My sister is ______ than me.",choices:["younger","youngest","young"],correctText:"younger"},
+{q:"That was the ______ day ever.",choices:["worst","worse","bad"],correctText:"worst"},
+{q:"Traveling by plane is ______ than by bus.",choices:["faster","fastest","fast"],correctText:"faster"},
+{q:"She is the ______ student in class.",choices:["smartest","smarter","smart"],correctText:"smartest"}
+
+],
+
+3:[
+
+{q:"She ______ lived here for years.",choices:["have","has","had"],correctText:"has"},
+{q:"They haven't ______ the homework.",choices:["finish","finished","finishes"],correctText:"finished"},
+{q:"_______ you ever traveled abroad?",choices:["Did","Have","Has"],correctText:"Have"},
+{q:"John has ______ sushi before.",choices:["eat","eaten","ate"],correctText:"eaten"},
+{q:"We ______ seen that movie.",choices:["have","has","had"],correctText:"have"},
+{q:"She has ______ to Paris twice.",choices:["been","go","went"],correctText:"been"},
+{q:"I haven't ______ my keys.",choices:["find","found","finding"],correctText:"found"},
+{q:"_______ she finished the project?",choices:["Has","Did","Does"],correctText:"Has"},
+{q:"They have ______ English for years.",choices:["study","studied","studies"],correctText:"studied"},
+{q:"He has already ______ lunch.",choices:["eat","eaten","ate"],correctText:"eaten"}
+
+]
+
+};
+
+let currentLevel=1;
+let currentQuestionIndex=0;
+let activeQuestions=[];
+let score=0;
+let totalCorrect=0;
+let completedLevels=[];
+let lives=3;
+let timer;
+let timeLeft=30;
+
+document.getElementById("highscore").innerText=
+localStorage.getItem("quizHighScore") || 0;
+
+function playSound(type){
+
+const ctx=new(window.AudioContext||window.webkitAudioContext)();
+
+const osc=ctx.createOscillator();
+
+const gain=ctx.createGain();
+
+osc.connect(gain);
+
+gain.connect(ctx.destination);
+
+if(type==="correct"){
+osc.frequency.value=600;
+}
+
+else if(type==="wrong"){
+osc.frequency.value=200;
+}
+
+else{
+osc.frequency.value=900;
+}
+
+gain.gain.value=0.1;
+
+osc.start();
+
+osc.stop(ctx.currentTime+0.2);
+
+}
+
+function getRandomQuestions(level){
+
+let shuffled=[...questionsData[level]];
+
+shuffled.sort(()=>Math.random()-0.5);
+
+return shuffled.slice(0,5);
+
+}
+
+function startQuiz(level){
+
+currentLevel=level;
+
+currentQuestionIndex=0;
+
+activeQuestions=getRandomQuestions(level);
+
+document.getElementById("menu").classList.add("hidden");
+
+document.getElementById("quiz-container").classList.remove("hidden");
+
+loadQuestion();
+
+}
+
+function loadQuestion(){
+
+clearInterval(timer);
+
+if(currentQuestionIndex>=activeQuestions.length){
+
+if(!completedLevels.includes(currentLevel)){
+
+completedLevels.push(currentLevel);
+
+}
+
+alert("✅ Nivel completado");
+
+document.getElementById("quiz-container").classList.add("hidden");
+
+document.getElementById("menu").classList.remove("hidden");
+
+if(completedLevels.length===3){
+
+showFinalStatistics();
+
+}
+
+return;
+
+}
+
+const qData=activeQuestions[currentQuestionIndex];
+
+document.getElementById("question").innerText=qData.q;
+
+const optionsDiv=document.getElementById("options");
+
+optionsDiv.innerHTML="";
+
+qData.choices.forEach(choice=>{
+
+const btn=document.createElement("button");
+
+btn.innerText=choice;
+
+btn.onclick=()=>checkAnswer(choice);
+
+optionsDiv.appendChild(btn);
+
+});
+
+startTimer();
+
+}
+
+function startTimer(){
+
+timeLeft=30;
+
+document.getElementById("timer").innerText=`⏱️ ${timeLeft}s`;
+
+timer=setInterval(()=>{
+
+timeLeft--;
+
+document.getElementById("timer").innerText=`⏱️ ${timeLeft}s`;
+
+if(timeLeft<=5){
+
+playSound("tick");
+
+}
+
+if(timeLeft<=0){
+
+clearInterval(timer);
+
+playSound("wrong");
+
+alert("⏰ Tiempo agotado");
+
+lives--;
+
+updateLives();
+
+currentQuestionIndex++;
+
+loadQuestion();
+
+}
+
+},1000);
+
+}
+
+function checkAnswer(selected){
+
+clearInterval(timer);
+
+const qData=activeQuestions[currentQuestionIndex];
+
+if(selected===qData.correctText){
+
+playSound("correct");
+
+score+=100;
+
+totalCorrect++;
+
+alert("✅ Correcto");
+
+}
+
+else{
+
+playSound("wrong");
+
+lives--;
+
+updateLives();
+
+alert(`❌ Incorrecto. Respuesta correcta: ${qData.correctText}`);
+
+}
+
+document.getElementById("score").innerText=`Puntos: ${score}`;
+
+if(lives<=0){
+
+showFinalStatistics();
+
+return;
+
+}
+
+currentQuestionIndex++;
+
+loadQuestion();
+
+}
+
+function updateLives(){
+
+let hearts="";
+
+for(let i=0;i<lives;i++){
+
+hearts+="❤️";
+
+}
+
+document.getElementById("lives").innerText=hearts || "💀";
+
+}
+
+function showFinalStatistics(){
+
+clearInterval(timer);
+
+document.getElementById("menu").classList.add("hidden");
+
+document.getElementById("quiz-container").classList.add("hidden");
+
+document.getElementById("stats-container").classList.remove("hidden");
+
+let percentage=Math.round((totalCorrect/15)*100);
+
+document.getElementById("stats-summary").innerHTML=`
+
+<h2>🏆 RESULTADO GLOBAL</h2>
+
+<p>✅ Correctas: ${totalCorrect}</p>
+
+<p>❌ Incorrectas: ${15-totalCorrect}</p>
+
+<p>📊 Rendimiento: ${percentage}%</p>
+
+<p>🎯 Puntaje Total: ${score}</p>
+
+`;
+
+let high=parseInt(localStorage.getItem("quizHighScore") || 0);
+
+if(score>high){
+
+localStorage.setItem("quizHighScore",score);
+
+}
+
+}
+
+function restartGame(){
+
+location.reload();
+
+}
+
+</script>
+
+</body>
+</html>
+```
